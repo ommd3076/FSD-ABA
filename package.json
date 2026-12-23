@@ -1,0 +1,22 @@
+{
+  "name": "rulecanvas-fsd",
+  "version": "1.0.0",
+  "description": "Minimal RuleCanvas deterministic decision framework covering FSD Lab Experiments 1-12 (Express, MongoDB, Passport, RBAC, Sessions, JWT)",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "seed": "node seed.js",
+    "test": "node --test tests/engine.test.js"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "express-validator": "^7.2.1",
+    "express-session": "^1.19.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.12.2",
+    "passport": "^0.7.0",
+    "passport-local": "^1.0.0"
+  }
+}
