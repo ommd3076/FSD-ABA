@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RuleCanvas — Minimal FSD Decision Framework</title>
+<style>
+  :root {
+    --bg: #f5f6f4;
+    --surface: #ffffff;
+    --surface-alt: #f0f2ef;
+    --border: #d4dcd6;
+    --text: #17211b;
+    --muted: #536058;
+    --accent: #1b6b4d;
+    --accent-bg: #e7f3ed;
+    --warn: #946200;
+    --warn-bg: #fef6df;
+    --danger: #b42318;
+    --danger-bg: #fdeceb;
+    --mono: Consolas, "Cascadia Mono", ui-monospace, Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand span { font-size: 12px; color: var(--muted); }
+  .auth-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+  }
+  .pill.ok { background: var(--accent-bg); border-color: #b7decb; color: var(--accent); }
+  .pill.warn { background: var(--warn-bg); border-color: #f0d78c; color: var(--warn); }
+  .pill.fail { background: var(--danger-bg); border-color: #f5c2be; color: var(--danger); }
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+  nav button {
+    border: none;
+    background: transparent;
+    padding: 10px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+  nav button:hover { color: var(--text); }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  main { max-width: 1240px; margin: 0 auto; padding: 18px 20px 36px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  .panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .panel-head h2 { font-size: 14px; font-weight: 700; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .mono { font-family: var(--mono); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 900px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  button.btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.btn:hover { background: var(--surface-alt); }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.btn.primary:hover { background: #15563d; }
+  button.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  button.btn.danger:hover { background: #921b12; }
+  button.btn.sm { padding: 4px 8px; font-size: 11px; }
+  input, select, textarea {
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
+  }
+  textarea { font-family: var(--mono); font-size: 12px; width: 100%; resize: vertical; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+  .canvas-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: #fafbf9;
+    padding: 8px;
+  }
+  .canvas-wrap svg { display: block; width: 100%; height: auto; max-height: 360px; }
+  .checks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 900px) { .checks { grid-template-columns: 1fr 1fr; } }
+  .check-card {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 10px;
+    background: var(--surface-alt);
+    font-size: 12px;
+  }
+  .check-card.PASS { border-left: 3px solid var(--accent); }
+  .check-card.WARN { border-left: 3px solid var(--warn); background: var(--warn-bg); }
+  .check-card.FAIL { border-left: 3px solid var(--danger); background: var(--danger-bg); }
+  .check-title { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td {
+    text-align: left;
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { background: var(--surface-alt); font-weight: 600; color: var(--muted); }
+  tr.clickable:hover { background: var(--surface-alt); cursor: pointer; }
+  .stat {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px 12px;
+    background: var(--surface-alt);
+  }
+  .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat .val { font-size: 20px; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
+  pre.out {
+    background: #f0f2ef;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    overflow-x: auto;
+    max-height: 260px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  #banner {
+    display: none;
+    margin: 0 auto 12px;
+    padding: 8px 12px;
+    border-radius: 5px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+  }
+  #banner.show { display: block; }
+  #banner.ok { background: var(--accent-bg); border-color: #b7decb; color: var(--accent); }
+  #banner.fail { background: var(--danger-bg); border-color: #f5c2be; color: var(--danger); }
+  #banner.warn { background: var(--warn-bg); border-color: #f0d78c; color: var(--warn); }
+  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  @media (max-width: 800px) { .diff-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>RuleCanvas</h1>
+    <span>Minimal FSD Decision Engine (Express + MongoDB + Passport + RBAC + Sessions + JWT)</span>
+  </div>
+  <div class="auth-strip">
+    <span id="auth-pill" class="pill warn">Signed out</span>
+    <span id="jwt-pill" class="pill">No JWT</span>
+    <button class="btn sm" onclick="switchTab('auth')">Auth &amp; Lab</button>
+    <button class="btn sm" id="logout-btn" style="display:none" onclick="doLogout()">Logout</button>
+  </div>
+</header>
+
+<nav>
+  <button class="active" data-tab="canvas" onclick="switchTab('canvas')">Canvas &amp; Test</button>
+  <button data-tab="drift" onclick="switchTab('drift')">Drift Lab</button>
+  <button data-tab="runs" onclick="switchTab('runs')">Runs &amp; Review</button>
+  <button data-tab="crud" onclick="switchTab('crud')">Policies CRUD</button>
+  <button data-tab="auth" onclick="switchTab('auth')">Auth &amp; Lab Check</button>
+</nav>
+
+<main>
+  <div id="banner" role="status" aria-live="polite"></div>
+
+  <!-- TAB 1: CANVAS & TEST -->
+  <section id="tab-canvas" class="tab active">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="row">
+          <label class="muted" for="policy-select">Policy:</label>
+          <select id="policy-select" onchange="selectPolicy(this.value)"></select>
+          <span id="policy-meta" class="pill"></span>
+          <span id="policy-hash" class="pill mono" title="Published SHA-256 fingerprint"></span>
+        </div>
+        <div class="row">
+          <button class="btn" onclick="runCompile()">Run 4-Point Check</button>
+          <button class="btn primary" onclick="publishPolicy()">Publish New Version (Admin)</button>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <svg id="flow-svg" width="1180" height="330" viewBox="0 0 1180 330" aria-label="Rule decision flow graph"></svg>
+      </div>
+      <p id="policy-desc" class="muted" style="margin-top:8px;"></p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>4-Point Static Logic Safety Checker</h2>
+        <span id="compile-summary" class="muted"></span>
+      </div>
+      <div id="compile-checks" class="checks"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Run Decision Test</h2>
+          <span class="muted">Strict runtime types (no silent coercion)</span>
+        </div>
+        <div id="test-form" class="form-grid"></div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn" onclick="runDraftTest()">Test Current Draft</button>
+          <button class="btn primary" onclick="runLiveEvaluate()">Evaluate Published (JWT)</button>
+        </div>
+        <div id="test-result" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Rule Thresholds (Draft)</h2>
+          <button class="btn sm" onclick="saveThresholdEdits()">Save Draft (PUT / Admin)</button>
+        </div>
+        <div id="node-editor"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: DRIFT LAB -->
+  <section id="tab-drift" class="tab">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Shadow-Mode Drift Simulator</h2>
+        <div class="row">
+          <label class="muted">Baseline:
+            <select id="drift-base"></select>
+          </label>
+          <label class="muted">Candidate:
+            <select id="drift-cand"></select>
+          </label>
+          <button class="btn primary" onclick="runDrift()">Compare Historical Runs</button>
+        </div>
+      </div>
+      <p class="muted">Replays stored MongoDB evaluation receipts across two policy snapshots to count outcome flips before publishing.</p>
+    </div>
+
+    <div id="drift-stats" class="grid-4" style="margin-bottom:14px;"></div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h2>Transition Breakdown</h2></div>
+        <div id="drift-matrix"><p class="muted">Run a drift simulation to inspect transitions.</p></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Replayed Cases (click a row for trace diff)</h2></div>
+        <div style="overflow-x:auto;">
+          <table id="drift-table">
+            <thead><tr><th>Payload Summary</th><th>Baseline</th><th>Candidate</th><th>Status</th><th>Divergence</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="drift-diff-panel" class="panel" style="display:none;">
+      <div class="panel-head">
+        <h2 id="drift-diff-title">Trace Diff</h2>
+        <button class="btn sm" onclick="document.getElementById('drift-diff-panel').style.display='none'">Close</button>
+      </div>
+      <div id="drift-diff-body" class="diff-grid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: RUNS & REVIEW -->
+  <section id="tab-runs" class="tab">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Decision Receipts &amp; Escalation Review Queue</h2>
+        <div class="row">
+          <select id="runs-filter" onchange="loadRuns()">
+            <option value="">All runs</option>
+            <option value="PENDING">Pending review</option>
+            <option value="ESCALATED">Escalated</option>
+            <option value="APPROVED">Approved</option>
+            <option value="BLOCKED">Blocked</option>
+          </select>
+          <button class="btn sm" onclick="loadRuns()">Refresh</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Policy / Ver</th><th>Outcome</th><th>Mode</th><th>Input</th><th>Review</th><th>Action (Admin)</th></tr></thead>
+          <tbody id="runs-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: POLICIES CRUD -->
+  <section id="tab-crud" class="tab">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Manage Policies (Exp 6 &amp; 7: POST / GET / PUT / DELETE)</h2>
+        <div class="row">
+          <button class="btn sm" onclick="loadStarterJson()">Load Starter JSON</button>
+          <button class="btn sm" onclick="loadActiveIntoCrud()">Load Selected Policy</button>
+        </div>
+      </div>
+      <textarea id="crud-json" rows="16" spellcheck="false" placeholder="Policy JSON (name, slug, fields, nodes, edges)"></textarea>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn primary" onclick="createPolicyFromJson()">Create Policy (POST)</button>
+        <button class="btn" onclick="updatePolicyFromJson()">Update Selected (PUT)</button>
+        <button class="btn danger" onclick="deleteSelectedPolicy()">Delete Selected (DELETE)</button>
+      </div>
+      <pre id="crud-out" class="out" style="margin-top:10px;">Ready.</pre>
+    </div>
+  </section>
+
+  <!-- TAB 5: AUTH & LAB CHECK -->
+  <section id="tab-auth" class="tab">
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h2>Session &amp; Bcrypt Auth (Exp 8, 9, 10, 11)</h2></div>
+        <div class="row" style="margin-bottom:10px;">
+          <input id="auth-user" placeholder="username" value="admin" style="width:140px;">
+          <input id="auth-pass" type="password" placeholder="password" value="admin123" style="width:140px;">
+          <button class="btn primary" onclick="doLogin()">Login</button>
+          <button class="btn" onclick="doRegister()">Register (user)</button>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <span class="muted">Quick fill:</span>
+          <button class="btn sm" onclick="quickLogin('admin','admin123')">Admin (admin / admin123)</button>
+          <button class="btn sm" onclick="quickLogin('student','student123')">User (student / student123)</button>
+        </div>
+        <div class="row">
+          <button class="btn sm" onclick="checkSession()">Refresh Session (/me)</button>
+          <button class="btn sm" onclick="mintJwt()">Mint Fresh JWT</button>
+          <button class="btn sm" onclick="checkJwt()">Verify JWT (Stateless)</button>
+          <button class="btn sm" onclick="doLogout()">Logout</button>
+        </div>
+        <div id="token-box" style="margin-top:10px;">
+          <div class="muted" style="margin-bottom:4px;">Active Bearer JWT (Exp 12):</div>
+          <pre id="jwt-display" class="out" style="max-height:74px;">None yet — login to receive a token.</pre>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Express Middleware Checks (Exp 3 &amp; 5)</h2></div>
+        <div class="row" style="margin-bottom:10px;">
+          <button class="btn sm" onclick="hitLab('/api/health/rate-test')">Hit Rate Limiter (5/min → 429)</button>
+          <button class="btn sm" onclick="hitLab('/api/does-not-exist')">Hit 404 Handler</button>
+          <button class="btn sm" onclick="hitLab('/api/health/error-test')">Hit Error Handler (500)</button>
+        </div>
+        <pre id="lab-out" class="out">Click any auth or lab button to inspect the JSON response.</pre>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>FSD Lab Syllabus Map (BISFS508: Exp 1–12)</h2></div>
+      <table>
+        <thead><tr><th>Exp</th><th>Concept</th><th>File(s) in RuleCanvas/</th></tr></thead>
+        <tbody>
+          <tr><td>1–2</td><td>Express server, middleware, controllers &amp; routers</td><td class="mono">app.js, middleware/logger.js, controllers/*.js</td></tr>
+          <tr><td>3</td><td>Static HTML, rate limiter &amp; error handler</td><td class="mono">public/index.html, middleware/rateLimiter.js, middleware/errorHandler.js</td></tr>
+          <tr><td>4</td><td>Hierarchical modular routing</td><td class="mono">routes/index.js, routes/policyRoutes.js (/:slug/compile, /publish, /drift)</td></tr>
+          <tr><td>5</td><td>Request validation (express-validator)</td><td class="mono">middleware/validator.js</td></tr>
+          <tr><td>6–7</td><td>MongoDB + Mongoose CRUD (POST, GET, PUT, DELETE)</td><td class="mono">config/db.js, models/*.js, controllers/policyController.js</td></tr>
+          <tr><td>8</td><td>Password hashing (bcrypt)</td><td class="mono">controllers/authController.js, seed.js</td></tr>
+          <tr><td>9</td><td>Passport.js Local Strategy</td><td class="mono">config/passport.js</td></tr>
+          <tr><td>10</td><td>Role-Based Access Control (admin / user)</td><td class="mono">middleware/authorize.js</td></tr>
+          <tr><td>11</td><td>Server-side sessions (express-session)</td><td class="mono">app.js, GET /api/auth/me (visits counter)</td></tr>
+          <tr><td>12</td><td>Stateless JWT authentication</td><td class="mono">middleware/jwtAuth.js, POST /api/evaluate/:slug</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const state = {
+  policies: [],
+  activePolicy: null,
+  activeVersions: [],
+  user: null,
+  sessionVisits: 0,
+  jwt: sessionStorage.getItem('rc_jwt') || '',
+  lastTrace: [],
+  lastCompile: null,
+  driftCases: []
+};
+
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function showBanner(msg, kind = 'ok') {
+  const el = document.getElementById('banner');
+  el.textContent = msg;
+  el.className = `show ${kind}`;
+}
+
+function switchTab(name) {
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('section.tab').forEach((s) => s.classList.toggle('active', s.id === `tab-${name}`));
+  if (name === 'runs') loadRuns();
+  if (name === 'drift') refreshDriftSelectors();
+}
+
+async function api(url, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  const res = await fetch(url, { ...options, headers, credentials: 'include' });
+  const data = await res.json().catch(() => ({ message: res.statusText }));
+  return { ok: res.ok, status: res.status, data };
+}
+
+function updateAuthUI() {
+  const authPill = document.getElementById('auth-pill');
+  const jwtPill = document.getElementById('jwt-pill');
+  const logoutBtn = document.getElementById('logout-btn');
+  if (state.user) {
+    authPill.textContent = `${state.user.username} (${state.user.role}) · visits: ${state.sessionVisits}`;
+    authPill.className = 'pill ok';
+    logoutBtn.style.display = 'inline-block';
+  } else {
+    authPill.textContent = 'Signed out';
+    authPill.className = 'pill warn';
+    logoutBtn.style.display = 'none';
+  }
+  if (state.jwt) {
+    jwtPill.textContent = `JWT ${state.jwt.slice(0, 14)}…`;
+    jwtPill.className = 'pill ok';
+    document.getElementById('jwt-display').textContent = state.jwt;
+  } else {
+    jwtPill.textContent = 'No JWT';
+    jwtPill.className = 'pill';
+    document.getElementById('jwt-display').textContent = 'None yet — login to receive a token.';
+  }
+}
+
+async function init() {
+  updateAuthUI();
+  const me = await api('/api/auth/me');
+  if (me.ok) {
+    state.user = me.data.user;
+    state.sessionVisits = me.data.session.visits;
+    updateAuthUI();
+  }
+  await loadPolicies();
+  loadStarterJson();
+}
+
+async function loadPolicies(preferredSlug) {
+  const res = await api('/api/policies');
+  if (!res.ok) return showBanner(res.data.message || 'Failed to load policies.', 'fail');
+  state.policies = res.data.policies || [];
+  const select = document.getElementById('policy-select');
+  select.innerHTML = state.policies
+    .map((p) => `<option value="${esc(p.slug)}">${esc(p.name)} (${esc(p.slug)})</option>`)
+    .join('');
+
+  if (state.policies.length === 0) {
+    state.activePolicy = null;
+    document.getElementById('flow-svg').innerHTML = '';
+    return;
+  }
+  const target = preferredSlug && state.policies.some((p) => p.slug === preferredSlug)
+    ? preferredSlug
+    : state.policies[0].slug;
+  select.value = target;
+  await selectPolicy(target);
+}
+
+async function selectPolicy(slug) {
+  const res = await api(`/api/policies/${encodeURIComponent(slug)}`);
+  if (!res.ok) return showBanner(res.data.message || 'Policy not found.', 'fail');
+  state.activePolicy = res.data.policy;
+  state.activeVersions = res.data.versions || [];
+  state.lastTrace = [];
+  state.lastCompile = state.activePolicy.lastCompileReport || null;
+  renderPolicy();
+  refreshDriftSelectors();
+}
+
+function renderPolicy() {
+  const p = state.activePolicy;
+  if (!p) return;
+  document.getElementById('policy-meta').textContent = `Published: v${p.activeVersion}`;
+  document.getElementById('policy-hash').textContent = p.activeHash ? `SHA-256: ${p.activeHash.slice(0, 12)}…` : 'Unpublished';
+  document.getElementById('policy-desc').textContent = p.description || '';
+  renderFlowSvg();
+  renderCompileChecks(state.lastCompile);
+  renderTestForm();
+  renderNodeEditor();
+}
+
+function nodeExprText(node) {
+  if (node.type === 'condition' && node.config) {
+    return `${node.config.field} ${node.config.operator} ${JSON.stringify(node.config.value)}`;
+  }
+  if (node.type === 'logic_group' && node.config) {
+    const conds = node.config.conditions || [];
+    const first = conds[0] ? `${conds[0].field} ${conds[0].operator} ${conds[0].value}` : '';
+    return conds.length > 1 ? `${node.config.combinator} · ${conds.length} rules` : `${node.config.combinator}: ${first}`;
+  }
+  if (node.type === 'outcome' && node.config) {
+    return node.config.outcomeCode || node.label;
+  }
+  return 'Entry point';
+}
+
+function renderFlowSvg() {
+  const svg = document.getElementById('flow-svg');
+  const p = state.activePolicy;
+  if (!p) { svg.innerHTML = ''; return; }
+
+  const activeNodeIds = new Set(state.lastTrace.map((t) => t.nodeId));
+  const activeEdges = new Set(state.lastTrace.filter((t) => t.nextNodeId).map((t) => `${t.nodeId}->${t.nextNodeId}:${t.portTaken}`));
+  const badNodes = new Set((state.lastCompile?.offendingNodeIds) || []);
+
+  const nodeW = 166;
+  const nodeH = 66;
+  const byId = new Map(p.nodes.map((n) => [n.id, n]));
+
+  const maxX = Math.max(960, ...p.nodes.map((n) => (n.position?.x || 0) + nodeW + 30));
+  const maxY = Math.max(320, ...p.nodes.map((n) => (n.position?.y || 0) + nodeH + 30));
+  svg.setAttribute('viewBox', `0 0 ${maxX} ${maxY}`);
+  svg.removeAttribute('width');
+  svg.removeAttribute('height');
+
+  let html = `<defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8b9a90"/>
+    </marker>
+    <marker id="arr-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1b6b4d"/>
+    </marker>
+  </defs>`;
+
+  for (const e of p.edges) {
+    const a = byId.get(e.source);
+    const b = byId.get(e.target);
+    if (!a || !b) continue;
+    const x1 = (a.position?.x || 0) + nodeW;
+    const y1 = (a.position?.y || 0) + nodeH / 2;
+    const x2 = b.position?.x || 0;
+    const y2 = (b.position?.y || 0) + nodeH / 2;
+    const hit = activeEdges.has(`${e.source}->${e.target}:${e.port}`);
+    const stroke = hit ? '#1b6b4d' : '#9aa89f';
+    const marker = hit ? 'url(#arr-on)' : 'url(#arr)';
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2 - 5;
+    html += `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${stroke}" stroke-width="${hit ? 2.5 : 1.3}" marker-end="${marker}"/>`;
+    if (e.port !== 'next') {
+      html += `<text x="${mx}" y="${my}" text-anchor="middle" font-size="10" font-family="Consolas, monospace" font-weight="700" fill="${hit ? '#1b6b4d' : '#536058'}">${esc(e.port.toUpperCase())}</text>`;
+    }
+  }
+
+  for (const n of p.nodes) {
+    const x = n.position?.x || 0;
+    const y = n.position?.y || 0;
+    const isHit = activeNodeIds.has(n.id);
+    const isBad = badNodes.has(n.id);
+    let fill = '#ffffff';
+    let stroke = '#c1ccc4';
+    if (n.type === 'outcome') {
+      const ds = n.config?.decisionStatus;
+      fill = ds === 'BLOCKED' ? '#fdeceb' : ds === 'ESCALATED' ? '#fef6df' : '#e7f3ed';
+      stroke = ds === 'BLOCKED' ? '#d98c85' : ds === 'ESCALATED' ? '#e3c05e' : '#8ac4a9';
+    } else if (n.type === 'start') {
+      fill = '#eef2ef';
+    }
+    if (isBad) stroke = '#b42318';
+    if (isHit) stroke = '#1b6b4d';
+
+    const dim = state.lastTrace.length > 0 && !isHit ? '0.45' : '1';
+    const sub = nodeExprText(n);
+    const meta = n.type === 'outcome' ? (n.config?.decisionStatus || 'outcome') : n.type;
+    html += `<g opacity="${dim}">
+      <rect x="${x}" y="${y}" width="${nodeW}" height="${nodeH}" rx="${n.type === 'start' ? 30 : 6}" fill="${fill}" stroke="${stroke}" stroke-width="${isHit || isBad ? 2.4 : 1.2}"/>
+      <title>${esc(n.label)} — ${esc(sub)}</title>
+      <text x="${x + 10}" y="${y + 22}" font-size="12" font-weight="700" fill="#17211b">${esc(n.label.slice(0, 22))}</text>
+      <text x="${x + 10}" y="${y + 40}" font-size="10" font-family="Consolas, monospace" fill="#536058">${esc(sub.slice(0, 24))}</text>
+      <text x="${x + 10}" y="${y + 56}" font-size="9" font-family="Consolas, monospace" fill="#77857c">${esc(meta)}</text>
+    </g>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+function renderCompileChecks(report) {
+  const el = document.getElementById('compile-checks');
+  const sum = document.getElementById('compile-summary');
+  if (!report) {
+    sum.textContent = 'Not compiled yet';
+    el.innerHTML = '';
+    return;
+  }
+  sum.textContent = report.valid
+    ? `Valid (${report.summary.warnings} warning(s))`
+    : `Blocked (${report.summary.errors} error(s), ${report.summary.warnings} warning(s))`;
+  el.innerHTML = report.checks
+    .map((c) => `<div class="check-card ${esc(c.status)}">
+      <div class="check-title"><span>${esc(c.name)}</span><span>${esc(c.status)}</span></div>
+      <div class="muted">${esc(c.message)}</div>
+    </div>`)
+    .join('');
+}
+
+function renderTestForm() {
+  const p = state.activePolicy;
+  const wrap = document.getElementById('test-form');
+  if (!p) { wrap.innerHTML = ''; return; }
+  const defaults = p.slug === 'treasury-aml-wire'
+    ? { amount_usd: 34500, kyc_tier: 'TIER_2', velocity_24h: 3, sanction_match: false, jurisdiction_risk: 'LOW' }
+    : p.slug === 'freight-parametric-claim'
+      ? { claim_usd: 12500, delay_hours: 15, sensor_verified: true, policy_active_days: 90, prior_claims: 1 }
+      : {};
+
+  wrap.innerHTML = p.fields.map((f) => {
+    const val = defaults[f.name];
+    if (f.type === 'boolean') {
+      return `<label class="field">${esc(f.name)} (bool)
+        <select data-field="${esc(f.name)}" data-type="boolean">
+          <option value="false" ${val === false ? 'selected' : ''}>false</option>
+          <option value="true" ${val === true ? 'selected' : ''}>true</option>
+        </select></label>`;
+    }
+    if (f.type === 'enum') {
+      return `<label class="field">${esc(f.name)} (enum)
+        <select data-field="${esc(f.name)}" data-type="enum">
+          ${(f.enumValues || []).map((v) => `<option value="${esc(v)}" ${val === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+        </select></label>`;
+    }
+    return `<label class="field">${esc(f.name)} (${esc(f.type)})
+      <input data-field="${esc(f.name)}" data-type="${esc(f.type)}" type="${f.type === 'number' ? 'number' : 'text'}" value="${esc(val ?? '')}" step="any"></label>`;
+  }).join('');
+}
+
+function collectTestPayload() {
+  const payload = {};
+  document.querySelectorAll('#test-form [data-field]').forEach((el) => {
+    const key = el.dataset.field;
+    const type = el.dataset.type;
+    if (type === 'number') payload[key] = el.value === '' ? null : Number(el.value);
+    else if (type === 'boolean') payload[key] = el.value === 'true';
+    else payload[key] = el.value;
+  });
+  return payload;
+}
+
+function renderNodeEditor() {
+  const p = state.activePolicy;
+  const wrap = document.getElementById('node-editor');
+  if (!p) { wrap.innerHTML = ''; return; }
+  const editable = p.nodes.filter((n) => n.type === 'condition');
+  if (editable.length === 0) {
+    wrap.innerHTML = '<p class="muted">No single-condition nodes in this policy.</p>';
+    return;
+  }
+  wrap.innerHTML = `<table>
+    <thead><tr><th>Rule Node</th><th>Field &amp; Op</th><th>Value</th></tr></thead>
+    <tbody>
+      ${editable.map((n) => `<tr>
+        <td><b>${esc(n.label)}</b><div class="muted mono">${esc(n.id)}</div></td>
+        <td class="mono">${esc(n.config.field)} ${esc(n.config.operator)}</td>
+        <td><input style="width:110px;" data-node-id="${esc(n.id)}" value="${esc(String(n.config.value))}"></td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+async function saveThresholdEdits() {
+  const p = state.activePolicy;
+  if (!p) return;
+  const updatedNodes = structuredClone(p.nodes);
+  document.querySelectorAll('#node-editor input[data-node-id]').forEach((input) => {
+    const node = updatedNodes.find((n) => n.id === input.dataset.nodeId);
+    if (!node) return;
+    const fieldDef = p.fields.find((f) => f.name === node.config.field);
+    if (fieldDef?.type === 'number') node.config.value = Number(input.value);
+    else if (fieldDef?.type === 'boolean') node.config.value = input.value === 'true';
+    else node.config.value = input.value;
+  });
+  const res = await api(`/api/policies/${encodeURIComponent(p.slug)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ nodes: updatedNodes })
+  });
+  if (!res.ok) return showBanner(`${res.status}: ${res.data.message}`, 'fail');
+  state.activePolicy = res.data.policy;
+  state.lastCompile = res.data.report;
+  state.lastTrace = [];
+  renderPolicy();
+  showBanner('Draft updated and recompiled.', 'ok');
+}
+
+async function runCompile() {
+  if (!state.activePolicy) return;
+  const res = await api(`/api/policies/${encodeURIComponent(state.activePolicy.slug)}/compile`, { method: 'POST', body: '{}' });
+  if (!res.ok) return showBanner(res.data.message, 'fail');
+  state.lastCompile = res.data.report;
+  renderCompileChecks(res.data.report);
+  renderFlowSvg();
+  showBanner(res.data.report.valid ? '4-Point Check passed.' : '4-Point Check found blocking error(s).', res.data.report.valid ? 'ok' : 'fail');
+}
+
+async function publishPolicy() {
+  if (!state.activePolicy) return;
+  const res = await api(`/api/policies/${encodeURIComponent(state.activePolicy.slug)}/publish`, {
+    method: 'POST',
+    body: JSON.stringify({ notes: 'Published from RuleCanvas HTML workbench' })
+  });
+  if (!res.ok) return showBanner(`${res.status}: ${res.data.message}`, 'fail');
+  showBanner(`Published v${res.data.activeVersion} (SHA-256 ${res.data.activeHash.slice(0, 12)}…)`, 'ok');
+  await selectPolicy(state.activePolicy.slug);
+}
+
+function renderTestResult(data, ok, status) {
+  const box = document.getElementById('test-result');
+  if (!ok) {
+    box.innerHTML = `<div class="pill fail">HTTP ${esc(status)}: ${esc(data.message)}</div>`;
+    return;
+  }
+  const cls = data.decisionStatus === 'BLOCKED' ? 'fail' : data.decisionStatus === 'ESCALATED' ? 'warn' : 'ok';
+  const rows = (data.trace || [])
+    .map((t) => `<tr><td>${esc(t.step)}</td><td>${esc(t.label)}</td><td class="mono">${esc(t.portTaken)}</td><td class="mono">${esc(t.details)}</td></tr>`)
+    .join('');
+  const versionLabel = typeof data.version === 'number'
+    ? `${data.mode || 'live'} v${data.version}`
+    : data.version;
+  box.innerHTML = `<div class="row" style="margin-bottom:8px;">
+      <span class="pill ${cls}">${esc(data.outcome)}</span>
+      <span class="pill">${esc(data.decisionStatus)}</span>
+      <span class="pill">${esc(versionLabel)}</span>
+    </div>
+    <div class="muted mono" style="margin-bottom:6px;">Hash: ${esc((data.policyHash || '').slice(0, 20))}…</div>
+    <table><thead><tr><th>#</th><th>Node</th><th>Branch</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+async function runDraftTest() {
+  if (!state.activePolicy) return;
+  const res = await api(`/api/policies/${encodeURIComponent(state.activePolicy.slug)}/test`, {
+    method: 'POST',
+    body: JSON.stringify({ input: collectTestPayload() })
+  });
+  state.lastTrace = res.ok ? (res.data.trace || []) : [];
+  renderFlowSvg();
+  renderTestResult(res.data, res.ok, res.status);
+}
+
+async function runLiveEvaluate() {
+  if (!state.activePolicy) return;
+  const headers = state.jwt ? { Authorization: `Bearer ${state.jwt}` } : {};
+  const res = await api(`/api/evaluate/${encodeURIComponent(state.activePolicy.slug)}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ input: collectTestPayload() })
+  });
+  state.lastTrace = res.ok ? (res.data.trace || []) : [];
+  renderFlowSvg();
+  renderTestResult(res.data, res.ok, res.status);
+  if (res.ok) showBanner(`Live JWT evaluation saved (runId: ${res.data.runId.slice(-6)}).`, 'ok');
+  else showBanner(`HTTP ${res.status}: ${res.data.message}`, 'fail');
+}
+
+function refreshDriftSelectors() {
+  const b = document.getElementById('drift-base');
+  const c = document.getElementById('drift-cand');
+  const vers = state.activeVersions.map((v) => v.versionNumber);
+  const opts = vers.map((v) => `<option value="${v}">Published v${v}</option>`).join('') + '<option value="draft">Current Draft</option>';
+  b.innerHTML = opts;
+  c.innerHTML = opts;
+  if (vers.length > 0) b.value = String(vers[vers.length - 1]);
+  c.value = 'draft';
+}
+
+async function runDrift() {
+  if (!state.activePolicy) return;
+  const baseline = document.getElementById('drift-base').value;
+  const candidate = document.getElementById('drift-cand').value;
+  const res = await api(`/api/policies/${encodeURIComponent(state.activePolicy.slug)}/drift`, {
+    method: 'POST',
+    body: JSON.stringify({ baseline, candidate })
+  });
+  if (!res.ok) return showBanner(res.data.message, 'fail');
+  const d = res.data;
+  state.driftCases = d.cases || [];
+
+  document.getElementById('drift-stats').innerHTML = `
+    <div class="stat"><div class="label">Replayed</div><div class="val">${esc(d.totalReplayed)}</div></div>
+    <div class="stat"><div class="label">Unchanged</div><div class="val">${esc(d.unchangedCount)}</div></div>
+    <div class="stat"><div class="label">Flipped</div><div class="val" style="color:${d.flippedCount ? 'var(--warn)' : 'var(--accent)'}">${esc(d.flippedCount)}</div></div>
+    <div class="stat"><div class="label">Flip Rate</div><div class="val">${esc(d.flipRatePercent)}%</div></div>`;
+
+  document.getElementById('drift-matrix').innerHTML = d.transitionMatrix.length
+    ? `<table><thead><tr><th>From</th><th>To</th><th>Count</th></tr></thead><tbody>${
+        d.transitionMatrix.map((t) => `<tr><td class="mono">${esc(t.from)}</td><td class="mono">${esc(t.to)}</td><td><b>${esc(t.count)}</b></td></tr>`).join('')
+      }</tbody></table>`
+    : '<p class="muted">Zero decision flips between these versions.</p>';
+
+  document.querySelector('#drift-table tbody').innerHTML = state.driftCases.map((cs, idx) => {
+    const shortInput = Object.entries(cs.inputPayload || {}).map(([k, v]) => `${k}=${v}`).slice(0, 3).join(', ');
+    const div = cs.firstDivergence ? `Step ${cs.firstDivergence.step}: ${cs.firstDivergence.baselineNode}` : '-';
+    return `<tr class="clickable" onclick="showDriftDiff(${idx})">
+      <td class="mono">${esc(shortInput)}</td>
+      <td class="mono">${esc(cs.baselineOutcome)}</td>
+      <td class="mono">${esc(cs.candidateOutcome)}</td>
+      <td><span class="pill ${cs.flipped ? 'warn' : 'ok'}">${cs.flipped ? 'FLIPPED' : 'SAME'}</span></td>
+      <td class="muted">${esc(div)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function showDriftDiff(idx) {
+  const cs = state.driftCases[idx];
+  if (!cs) return;
+  const renderTrace = (title, trace) => `<div><h3 style="font-size:13px;margin-bottom:6px;">${esc(title)}</h3>
+    <table><thead><tr><th>#</th><th>Node</th><th>Port</th><th>Detail</th></tr></thead><tbody>${
+      (trace || []).map((t) => `<tr><td>${esc(t.step)}</td><td>${esc(t.label)}</td><td class="mono">${esc(t.portTaken)}</td><td class="mono">${esc(t.details)}</td></tr>`).join('')
+    }</tbody></table></div>`;
+  document.getElementById('drift-diff-title').textContent = `Trace Diff — ${cs.baselineOutcome} → ${cs.candidateOutcome}`;
+  document.getElementById('drift-diff-body').innerHTML =
+    renderTrace('Baseline Trace', cs.baselineTrace) + renderTrace('Candidate Trace', cs.candidateTrace);
+  document.getElementById('drift-diff-panel').style.display = 'block';
+}
+
+async function loadRuns() {
+  const filter = document.getElementById('runs-filter').value;
+  let url = '/api/runs';
+  if (filter === 'PENDING') url += '?reviewStatus=PENDING';
+  else if (filter) url += `?status=${encodeURIComponent(filter)}`;
+  const res = await api(url);
+  if (!res.ok) return showBanner(res.data.message, 'fail');
+  const tbody = document.getElementById('runs-tbody');
+  tbody.innerHTML = (res.data.runs || []).map((r) => {
+    const inp = JSON.stringify(r.inputPayload);
+    const revCls = r.reviewStatus === 'PENDING' ? 'warn' : r.reviewStatus === 'APPROVED' ? 'ok' : r.reviewStatus === 'REJECTED' ? 'fail' : '';
+    const acts = r.reviewStatus === 'PENDING'
+      ? `<button class="btn sm primary" onclick="adjudicate('${esc(r._id)}','APPROVED')">Approve</button>
+         <button class="btn sm danger" onclick="adjudicate('${esc(r._id)}','REJECTED')">Reject</button>`
+      : `<span class="muted">${esc(r.reviewedBy || '-')}</span>`;
+    return `<tr>
+      <td><b>${esc(r.slug)}</b><div class="muted mono">v${esc(r.policyVersion)}</div></td>
+      <td class="mono">${esc(r.outcome)}<div class="muted">${esc(r.decisionStatus)}</div></td>
+      <td class="mono">${esc(r.mode)}</td>
+      <td class="mono" style="max-width:260px;word-break:break-word;">${esc(inp)}</td>
+      <td><span class="pill ${revCls}">${esc(r.reviewStatus)}</span></td>
+      <td><div class="row" style="flex-wrap:nowrap;">${acts}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+async function adjudicate(id, decision) {
+  const res = await api(`/api/runs/${encodeURIComponent(id)}/review`, {
+    method: 'PUT',
+    body: JSON.stringify({ decision, note: `Marked ${decision} via HTML workbench` })
+  });
+  if (!res.ok) return showBanner(`HTTP ${res.status}: ${res.data.message}`, 'fail');
+  showBanner(res.data.message, 'ok');
+  await loadRuns();
+}
+
+function loadStarterJson() {
+  const sample = {
+    name: 'Loan Eligibility Check',
+    slug: 'loan-eligibility-demo',
+    description: 'Minimal 4-node demo policy',
+    fields: [
+      { name: 'credit_score', type: 'number', required: true },
+      { name: 'income_inr', type: 'number', required: true }
+    ],
+    nodes: [
+      { id: 'start', type: 'start', label: 'Start', position: { x: 20, y: 120 }, config: {} },
+      { id: 'n_score', type: 'condition', label: 'Score >= 700?', position: { x: 220, y: 120 }, config: { field: 'credit_score', operator: 'gte', value: 700 } },
+      { id: 'out_ok', type: 'outcome', label: 'Approve Loan', position: { x: 460, y: 60 }, config: { outcomeCode: 'APPROVE', decisionStatus: 'APPROVED', requiresReview: false } },
+      { id: 'out_rev', type: 'outcome', label: 'Manual Review', position: { x: 460, y: 180 }, config: { outcomeCode: 'REVIEW', decisionStatus: 'ESCALATED', requiresReview: true } }
+    ],
+    edges: [
+      { id: 'e1', source: 'start', target: 'n_score', port: 'next' },
+      { id: 'e2', source: 'n_score', target: 'out_ok', port: 'true' },
+      { id: 'e3', source: 'n_score', target: 'out_rev', port: 'false' }
+    ]
+  };
+  document.getElementById('crud-json').value = JSON.stringify(sample, null, 2);
+}
+
+function loadActiveIntoCrud() {
+  if (!state.activePolicy) return;
+  const { name, slug, description, fields, nodes, edges } = state.activePolicy;
+  document.getElementById('crud-json').value = JSON.stringify({ name, slug, description, fields, nodes, edges }, null, 2);
+}
+
+async function createPolicyFromJson() {
+  try {
+    const body = JSON.parse(document.getElementById('crud-json').value);
+    const res = await api('/api/policies', { method: 'POST', body: JSON.stringify(body) });
+    document.getElementById('crud-out').textContent = `HTTP ${res.status}\n` + JSON.stringify(res.data, null, 2);
+    if (res.ok) {
+      showBanner(`Created policy "${body.slug}".`, 'ok');
+      await loadPolicies(body.slug);
+    } else showBanner(`HTTP ${res.status}: ${res.data.message}`, 'fail');
+  } catch (err) {
+    document.getElementById('crud-out').textContent = `JSON error: ${err.message}`;
+  }
+}
+
+async function updatePolicyFromJson() {
+  if (!state.activePolicy) return;
+  try {
+    const body = JSON.parse(document.getElementById('crud-json').value);
+    const res = await api(`/api/policies/${encodeURIComponent(state.activePolicy.slug)}`, { method: 'PUT', body: JSON.stringify(body) });
+    document.getElementById('crud-out').textContent = `HTTP ${res.status}\n` + JSON.stringify(res.data, null, 2);
+    if (res.ok) {
+      showBanner('Policy updated.', 'ok');
+      await loadPolicies(state.activePolicy.slug);
+    } else showBanner(`HTTP ${res.status}: ${res.data.message}`, 'fail');
+  } catch (err) {
+    document.getElementById('crud-out').textContent = `JSON error: ${err.message}`;
+  }
+}
+
+async function deleteSelectedPolicy() {
+  if (!state.activePolicy) return;
+  const slug = state.activePolicy.slug;
+  const res = await api(`/api/policies/${encodeURIComponent(slug)}`, { method: 'DELETE' });
+  document.getElementById('crud-out').textContent = `HTTP ${res.status}\n` + JSON.stringify(res.data, null, 2);
+  if (res.ok) {
+    showBanner(`Deleted policy "${slug}".`, 'ok');
+    await loadPolicies();
+  } else showBanner(`HTTP ${res.status}: ${res.data.message}`, 'fail');
+}
+
+function logLab(res) {
+  document.getElementById('lab-out').textContent = `HTTP ${res.status}\n` + JSON.stringify(res.data, null, 2);
+}
+
+function quickLogin(u, p) {
+  document.getElementById('auth-user').value = u;
+  document.getElementById('auth-pass').value = p;
+  doLogin();
+}
+
+async function doLogin() {
+  const username = document.getElementById('auth-user').value;
+  const password = document.getElementById('auth-pass').value;
+  const res = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
+  logLab(res);
+  if (!res.ok) return showBanner(res.data.message || 'Login failed.', 'fail');
+  state.user = res.data.user;
+  state.sessionVisits = res.data.session.visits;
+  state.jwt = res.data.token;
+  sessionStorage.setItem('rc_jwt', state.jwt);
+  updateAuthUI();
+  showBanner(`Logged in as ${state.user.username} (${state.user.role}).`, 'ok');
+}
+
+async function doRegister() {
+  const username = document.getElementById('auth-user').value;
+  const password = document.getElementById('auth-pass').value;
+  const res = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ username, password }) });
+  logLab(res);
+  showBanner(res.ok ? 'Registered new user (role: user).' : res.data.message, res.ok ? 'ok' : 'fail');
+}
+
+async function checkSession() {
+  const res = await api('/api/auth/me');
+  logLab(res);
+  if (res.ok) {
+    state.user = res.data.user;
+    state.sessionVisits = res.data.session.visits;
+    updateAuthUI();
+  }
+}
+
+async function mintJwt() {
+  const res = await api('/api/auth/token', { method: 'POST', body: '{}' });
+  logLab(res);
+  if (res.ok) {
+    state.jwt = res.data.token;
+    sessionStorage.setItem('rc_jwt', state.jwt);
+    updateAuthUI();
+  }
+}
+
+async function checkJwt() {
+  const headers = state.jwt ? { Authorization: `Bearer ${state.jwt}` } : {};
+  const res = await api('/api/auth/token-check', { headers });
+  logLab(res);
+}
+
+async function doLogout() {
+  const res = await api('/api/auth/logout', { method: 'POST' });
+  logLab(res);
+  state.user = null;
+  state.sessionVisits = 0;
+  state.jwt = '';
+  sessionStorage.removeItem('rc_jwt');
+  updateAuthUI();
+  showBanner('Logged out (session destroyed & JWT cleared).', 'ok');
+}
+
+async function hitLab(path) {
+  const res = await api(path);
+  logLab(res);
+}
+
+init();
+</script>
+</body>
+</html>
