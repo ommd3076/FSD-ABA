@@ -13,10 +13,19 @@ function canonicalStringify(value) {
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
-    return `[${value.map(canonicalStringify).join(',')}]`;
+    return `[${value.map((item) => {
+      const serialized = canonicalStringify(item);
+      return serialized === undefined ? 'null' : serialized;
+    }).join(',')}]`;
   }
-  const keys = Object.keys(value).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalStringify(value[k])}`).join(',')}}`;
+  const entries = [];
+  for (const k of Object.keys(value).sort()) {
+    const serialized = canonicalStringify(value[k]);
+    if (serialized !== undefined) {
+      entries.push(`${JSON.stringify(k)}:${serialized}`);
+    }
+  }
+  return `{${entries.join(',')}}`;
 }
 
 function computePolicyHash({ slug, fields = [], nodes = [], edges = [] }) {

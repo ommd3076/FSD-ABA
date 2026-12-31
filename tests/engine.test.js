@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { compilePolicyGraph } = require('../engine/compiler');
-const { computePolicyHash, validateInputPayload, evaluatePolicyGraph } = require('../engine/evaluator');
+const { canonicalStringify, computePolicyHash, validateInputPayload, evaluatePolicyGraph } = require('../engine/evaluator');
 const { simulatePolicyDrift } = require('../engine/drift');
 
 const baseFields = [
@@ -175,4 +175,13 @@ test('Drift simulator reports flips and first divergence step', () => {
   assert.equal(drift.transitionMatrix[0].count, 1);
   const flipped = drift.cases.find((c) => c.flipped);
   assert.equal(flipped.firstDivergence.step, 3);
+});
+
+test('canonicalStringify matches JSON.stringify for undefined values', () => {
+  assert.equal(canonicalStringify({ b: 2, a: undefined, c: [1, undefined, 3] }), '{"b":2,"c":[1,null,3]}');
+  assert.equal(canonicalStringify({ b: 2, c: [1, null, 3] }), '{"b":2,"c":[1,null,3]}');
+
+  const withUndefined = structuredClone(validPolicy);
+  withUndefined.nodes[2].config.note = undefined;
+  assert.equal(computePolicyHash(validPolicy), computePolicyHash(withUndefined));
 });
